@@ -1655,5 +1655,29 @@ if(TOKEN){
   if(pin){pin.style.cssText=base+'background:#fff;color:#B5651D;border:1px solid #E29A4A;display:inline-flex;gap:5px;align-items:center';anchor.parentNode.insertBefore(pin,del);}
 })();
 </script>
+<script>
+/* fxModeLabel: 발행 버튼 모드 표시 + 수정 중 '이어서 작성' 배너 숨김 */
+(function(){
+  function editing(){try{return typeof editingPath!=='undefined'&&!!editingPath}catch(e){return false}}
+  var pubBtns=[].slice.call(document.querySelectorAll('button')).filter(function(b){return b.textContent.trim()==='발행'});
+  function updatePub(){
+    var ed=editing();
+    pubBtns.forEach(function(b){
+      if(b.disabled)return;
+      var want=ed?'수정 저장':'새 글 발행';
+      if(b.textContent!==want){b.textContent=want;b.style.background=ed?'#B5651D':'';}
+    });
+  }
+  function hideDraftBanner(){
+    var btn=[].slice.call(document.querySelectorAll('button')).find(function(b){return b.textContent.trim()==='이어서 작성'});
+    if(!btn)return;
+    var box=btn.parentElement;
+    while(box&&box!==document.body&&box.textContent.indexOf('이전에 작성')<0)box=box.parentElement;
+    if(!box||box===document.body||box.textContent.length>300)return;
+    box.style.display=editing()?'none':'';
+  }
+  setInterval(function(){try{updatePub();hideDraftBanner()}catch(e){}},400);
+})();
+</script>
 </body>
 </html>
