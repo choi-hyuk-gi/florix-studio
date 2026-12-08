@@ -1641,5 +1641,19 @@ if(TOKEN){
   };
 })();
 </script>
+<script>
+/* fxMoveHeader: 삭제·고정 버튼을 상단 '글 불러오기' 옆으로 */
+(function(){
+  var all=[].slice.call(document.querySelectorAll('button,a'));
+  var anchor=all.find(function(el){return /글\s*불러오기/.test(el.textContent)});
+  var del=all.find(function(el){return el.textContent.indexOf('글 삭제')>-1});
+  var pin=document.getElementById('fxPinWrap');
+  if(!anchor||!del)return;
+  var base='position:static;box-shadow:none;margin:0 6px 0 0;padding:7px 12px;font-size:12px;border-radius:6px;font-weight:700;cursor:pointer;font-family:inherit;';
+  del.style.cssText=base+'background:#fff;color:#C62828;border:1px solid #C62828';
+  anchor.parentNode.insertBefore(del,anchor);
+  if(pin){pin.style.cssText=base+'background:#fff;color:#B5651D;border:1px solid #E29A4A;display:inline-flex;gap:5px;align-items:center';anchor.parentNode.insertBefore(pin,del);}
+})();
+</script>
 </body>
 </html>
