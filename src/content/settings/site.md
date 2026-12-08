@@ -7,7 +7,7 @@ heroSubtitle2: 시공이 아니라, 작품입니다.
 heroSlides:
   - image: /uploads/kakaotalk_20260520_210600922_01.png
   - image: /uploads/kakaotalk_20260520_210600922_02.jpg
-  - image: /uploads/kakaotalk_20260520_210600922.png
+  - image: /uploads/kakaotalk_20260520_210600922.webp
 recentWorkLabel: SELECTED WORKS
 recentWorkNumber: No. 001
 feature1Label: ONE DAY
