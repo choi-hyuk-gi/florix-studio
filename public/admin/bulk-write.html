@@ -1731,5 +1731,62 @@ if(TOKEN){
   new MutationObserver(function(){document.querySelectorAll('.work-card').forEach(decorate)}).observe(document.body,{childList:true,subtree:true});
 })();
 </script>
+<script>
+/* fxCleanup: 🧹 안 쓰는 사진 정리 */
+(function(){
+  if(typeof REPO==='undefined'||typeof TOKEN==='undefined')return;
+  var BR=(typeof BRANCH!=='undefined')?BRANCH:'main';
+  var GH='https://api.github.com/repos/'+REPO;
+  function H(j){var h={'Authorization':'Bearer '+TOKEN,'Accept':'application/vnd.github.v3+json'};if(j)h['Content-Type']='application/json';return h}
+  async function api(url,opt){var r=await fetch(url,Object.assign({cache:'no-store'},opt||{}));if(!r.ok){var t='';try{t=await r.text()}catch(e){}throw new Error(r.status+' '+t.slice(0,150))}return r.status===204?null:r.json()}
+  function b64dec(s){var b=atob(s.replace(/\s/g,''));var u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new TextDecoder('utf-8').decode(u)}
+  function toast(m,err){var t=document.createElement('div');t.textContent=m;t.style.cssText='position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:10001;background:'+(err?'#C62828':'#1A1A1A')+';color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;font-weight:600';document.body.appendChild(t);setTimeout(function(){t.remove()},5000)}
+  async function findOrphans(){
+    var ref=await api(GH+'/git/ref/heads/'+BR+'?t='+Date.now(),{headers:H()});
+    var commitSha=ref.object.sha;
+    var tree=await api(GH+'/git/trees/'+commitSha+'?recursive=1',{headers:H()});
+    if(tree.truncated)throw new Error('저장소 목록이 잘려서 안전하게 검사할 수 없습니다');
+    var uploads=[],texts=[];
+    tree.tree.forEach(function(t){
+      if(t.type!=='blob')return;
+      if(/^public\/uploads\//.test(t.path)){uploads.push(t);return}
+      if(/backup/i.test(t.path)||/^(node_modules|dist)\//.test(t.path))return;
+      if((/^(src|public)\//.test(t.path)||t.path.indexOf('/')<0)&&/\.(md|mdx|astro|ts|js|mjs|cjs|json|ya?ml|html|css|xml|txt|svg)$/i.test(t.path))texts.push(t);
+    });
+    var corpus=[],i=0;
+    async function worker(){while(i<texts.length){var t=texts[i++];var b=await api(GH+'/git/blobs/'+t.sha,{headers:H()});corpus.push(b64dec(b.content))}}
+    await Promise.all([worker(),worker(),worker(),worker(),worker()]);
+    var all=corpus.join('\n');
+    var orphans=uploads.filter(function(u){var n=u.path.split('/').pop();return all.indexOf(n)<0&&all.indexOf(encodeURIComponent(n))<0&&all.indexOf(encodeURI(n))<0&&all.indexOf(n.normalize('NFD'))<0});
+    return {commitSha:commitSha,orphans:orphans,total:uploads.length,scanned:texts.length};
+  }
+  async function deleteOrphans(info){
+    var c=await api(GH+'/git/commits/'+info.commitSha,{headers:H()});
+    var items=info.orphans.map(function(o){return {path:o.path,mode:'100644',type:'blob',sha:null}});
+    var nt=await api(GH+'/git/trees',{method:'POST',headers:H(true),body:JSON.stringify({base_tree:c.tree.sha,tree:items})});
+    var nc=await api(GH+'/git/commits',{method:'POST',headers:H(true),body:JSON.stringify({message:'Cleanup: 안 쓰는 사진 '+items.length+'개 삭제',tree:nt.sha,parents:[info.commitSha]})});
+    await api(GH+'/git/refs/heads/'+BR,{method:'PATCH',headers:H(true),body:JSON.stringify({sha:nc.sha,force:false})});
+  }
+  var btn=document.createElement('button');btn.type='button';btn.textContent='🧹 사진 정리';
+  btn.style.cssText='position:static;margin:0 6px 0 0;padding:7px 12px;font-size:12px;border-radius:6px;font-weight:700;cursor:pointer;font-family:inherit;background:#fff;color:#555;border:1px solid #bbb';
+  btn.onclick=async function(){
+    btn.disabled=true;btn.textContent='검사 중...';
+    try{
+      var info=await findOrphans();
+      if(!info.orphans.length){toast('정리할 사진이 없습니다 (전체 '+info.total+'장 모두 사용 중)');return}
+      var mb=(info.orphans.reduce(function(s,o){return s+(o.size||0)},0)/1048576).toFixed(1);
+      var sample=info.orphans.slice(0,8).map(function(o){return '· '+o.path.split('/').pop()}).join('\n');
+      if(!confirm('어느 글에도 안 쓰이는 사진 '+info.orphans.length+'장 ('+mb+'MB)\n(전체 '+info.total+'장 중 / 파일 '+info.scanned+'개 검사)\n\n'+sample+(info.orphans.length>8?'\n...':'')+'\n\n삭제할까요? 깃허브 기록으로 복구 가능합니다.\n※ 블로그·인스타에 이 사이트 사진 주소를 직접 링크했다면 취소하세요.'))return;
+      btn.textContent='삭제 중...';
+      await deleteOrphans(info);
+      toast('사진 '+info.orphans.length+'장 ('+mb+'MB) 정리 완료');
+    }catch(err){toast('사진 정리 실패: '+err.message,true)}
+    finally{btn.disabled=false;btn.textContent='🧹 사진 정리'}
+  };
+  var anchor=document.getElementById('fxPinWrap')||[].slice.call(document.querySelectorAll('button,a')).find(function(el){return /글\s*불러오기/.test(el.textContent)});
+  if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(btn,anchor);
+  else{btn.style.cssText+=';position:fixed;bottom:74px;left:18px;z-index:60';document.body.appendChild(btn)}
+})();
+</script>
 </body>
 </html>
