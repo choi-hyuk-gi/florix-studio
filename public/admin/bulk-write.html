@@ -1679,5 +1679,57 @@ if(TOKEN){
   setInterval(function(){try{updatePub();hideDraftBanner()}catch(e){}},400);
 })();
 </script>
+<script>
+/* fxCardBtns: 글 불러오기 카드마다 📌 고정 / 🗑 삭제 */
+(function(){
+  if(typeof REPO==='undefined'||typeof TOKEN==='undefined')return;
+  var BR=(typeof BRANCH!=='undefined')?BRANCH:'main';
+  var GH='https://api.github.com/repos/'+REPO;
+  function H(j){var h={'Authorization':'Bearer '+TOKEN,'Accept':'application/vnd.github.v3+json'};if(j)h['Content-Type']='application/json';return h}
+  function enc(p){return encodeURIComponent(p).replace(/%2F/g,'/')}
+  async function api(url,opt){var r=await fetch(url,Object.assign({cache:'no-store'},opt||{}));if(!r.ok){var t='';try{t=await r.text()}catch(e){}throw new Error(r.status+' '+t.slice(0,150))}return r.status===204?null:r.json()}
+  function b64dec(s){var b=atob(s.replace(/\s/g,''));var u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new TextDecoder('utf-8').decode(u)}
+  function b64enc(str){var u=new TextEncoder().encode(str);var b='';for(var i=0;i<u.length;i+=0x8000)b+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(b)}
+  function curPath(){try{return editingPath}catch(e){return null}}
+  function toast(m,err){var t=document.createElement('div');t.textContent=m;t.style.cssText='position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:10001;background:'+(err?'#C62828':'#1A1A1A')+';color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;font-weight:600';document.body.appendChild(t);setTimeout(function(){t.remove()},4000)}
+  async function getFile(p){return api(GH+'/contents/'+enc(p)+'?ref='+BR+'&t='+Date.now(),{headers:H()})}
+  async function delWork(p){var d=await getFile(p);await api(GH+'/contents/'+enc(p),{method:'DELETE',headers:H(true),body:JSON.stringify({message:'Delete work: '+p.split('/').pop(),sha:d.sha,branch:BR})})}
+  async function setPinned(p,on){
+    var d=await getFile(p);var txt=b64dec(d.content);
+    var m=txt.match(/^---\r?\n([\s\S]*?)\r?\n---/);if(!m)throw new Error('글 형식을 읽을 수 없음');
+    var fm=m[1];var nfm=/^featured:.*$/m.test(fm)?fm.replace(/^featured:.*$/m,'featured: '+on):fm+'\nfeatured: '+on;
+    var out=txt.replace(fm,function(){return nfm});
+    var res=await api(GH+'/contents/'+enc(p),{method:'PUT',headers:H(true),body:JSON.stringify({message:(on?'Pin':'Unpin')+' work: '+p.split('/').pop(),content:b64enc(out),sha:d.sha,branch:BR})});
+    var c=window._worksCache&&window._worksCache[p];if(c){c.sha=res.content.sha;if(c.meta)c.meta.featured=on}
+  }
+  function W(p){return window._worksCache&&window._worksCache[p]}
+  function isPinned(p){var w=W(p);return !!(w&&w.meta&&(w.meta.featured===true||w.meta.featured==='true'))}
+  function titleOf(p){var w=W(p);return (w&&w.meta&&w.meta.title)||p.split('/').pop()}
+  function mk(l){var b=document.createElement('button');b.type='button';b.textContent=l;b.style.cssText='padding:5px 9px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;box-shadow:0 2px 6px rgba(0,0,0,.18)';return b}
+  function paint(b,on){b.textContent=on?'📌 고정됨':'📌 고정';b.style.background=on?'#E29A4A':'#fff';b.style.color=on?'#fff':'#B5651D';b.style.border='1px solid #E29A4A'}
+  function decorate(card){
+    if(card.dataset.fx)return;
+    var mm=(card.getAttribute('onclick')||'').match(/selectWork\('(.+?)'\)/);if(!mm)return;
+    var p=mm[1];card.dataset.fx='1';
+    if(getComputedStyle(card).position==='static')card.style.position='relative';
+    var bar=document.createElement('div');bar.style.cssText='position:absolute;top:8px;right:8px;display:flex;gap:6px;z-index:2';
+    var pb=mk('');paint(pb,false);setTimeout(function(){paint(pb,isPinned(p))},300);
+    var db=mk('🗑 삭제');db.style.background='#fff';db.style.color='#C62828';db.style.border='1px solid #C62828';
+    pb.onclick=async function(e){e.stopPropagation();var on=!isPinned(p);
+      if(!confirm((on?'맨 위에 고정할까요?':'고정을 해제할까요?')+'\n\n'+titleOf(p)))return;
+      pb.disabled=true;pb.textContent='저장 중...';
+      try{await setPinned(p,on);paint(pb,on);if(curPath()===p){var cb=document.getElementById('fxPinned');if(cb)cb.checked=on}toast((on?'고정':'고정 해제')+' 완료 · 사이트 반영 1~2분')}
+      catch(err){toast('실패: '+err.message,true);paint(pb,isPinned(p))}
+      pb.disabled=false};
+    db.onclick=async function(e){e.stopPropagation();
+      if(!confirm('이 글을 삭제할까요?\n\n'+titleOf(p)+'\n\n사이트에서 사라집니다. (깃허브 기록으로 복구 가능)'))return;
+      db.disabled=true;db.textContent='삭제 중...';
+      try{await delWork(p);if(window._worksCache)delete window._worksCache[p];if(curPath()===p){editingPath=null;editingSha=null}card.remove();toast('삭제 완료 · 사이트 반영 1~2분')}
+      catch(err){toast('삭제 실패: '+err.message,true);db.disabled=false;db.textContent='🗑 삭제'}};
+    bar.appendChild(pb);bar.appendChild(db);card.appendChild(bar);
+  }
+  new MutationObserver(function(){document.querySelectorAll('.work-card').forEach(decorate)}).observe(document.body,{childList:true,subtree:true});
+})();
+</script>
 </body>
 </html>
