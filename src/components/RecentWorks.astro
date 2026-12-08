@@ -3,7 +3,7 @@ import { getCollection } from 'astro:content';
 const settingsArr = await getCollection('settings');
 const st = settingsArr[0]?.data ?? {};
 const allWorks = await getCollection('works');
-const recentWorks = allWorks.sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf()).slice(0, 3);
+const recentWorks = allWorks.sort((a, b) => (Number(b.data.featured) - Number(a.data.featured)) || (b.data.date.valueOf() - a.data.date.valueOf())).slice(0, 3);
 ---
 {recentWorks.length > 0 && (
   <section id="works" class="bg-bg px-6 lg:px-12 py-32 border-t border-line">

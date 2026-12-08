@@ -202,6 +202,7 @@ body{font-family:'Noto Sans KR',sans-serif;background:#FAFAF8;color:#1A1A1A;min-
 </style>
 </head>
 <body>
+<label id="fxPinWrap" style="position:fixed;bottom:74px;left:130px;z-index:60;background:#fff;border:1px solid #E29A4A;color:#B5651D;padding:9px 12px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;display:flex;gap:6px;align-items:center;box-shadow:0 2px 8px rgba(0,0,0,.08)"><input type="checkbox" id="fxPinned" onchange="if(typeof markDirty==='function')markDirty()">📌 맨 위 고정</label>
 <div class="container">
   <div class="header">
     <h1>빠른 작성 · 시공 사례 <span style="font-size:11px;color:#999;font-weight:500">v12 단일커밋</span></h1>
@@ -551,7 +552,7 @@ function getMeta(){
     category:document.getElementById('category').value,
     date:document.getElementById('date').value,
     area:document.getElementById('area').value,
-    duration:document.getElementById('duration').value,
+    duration:document.getElementById('duration').value,featured:!!(document.getElementById('fxPinned')||{}).checked,
     specs:document.getElementById('specs').value
   };
 }
@@ -563,7 +564,7 @@ function setMeta(m){
   document.getElementById('category').value=m.category||'주거';
   document.getElementById('date').value=m.date||'';
   document.getElementById('area').value=m.area||'';
-  document.getElementById('duration').value=m.duration||'1일 완공';
+  document.getElementById('duration').value=m.duration||'1일 완공';var __p=document.getElementById('fxPinned');if(__p)__p.checked=!!m.featured;
   document.getElementById('specs').value=m.specs||'';
 }
 
@@ -1058,7 +1059,7 @@ function loadIntoEditor(w){
   }
   document.getElementById('date').value=dateStr;
   document.getElementById('area').value=m.area||'';
-  document.getElementById('duration').value=m.duration||'1일 완공';
+  document.getElementById('duration').value=m.duration||'1일 완공';var __p=document.getElementById('fxPinned');if(__p)__p.checked=!!m.featured;
   document.getElementById('specs').value=m.specs||'';
   
   blocks=[];blockIdCounter=0;thumbOverride=null;
@@ -1161,7 +1162,7 @@ function buildYaml(meta,blockArr,thumb){
   if(meta.specs)y+='specs: '+yamlString(meta.specs)+'\n';
   if(meta.duration)y+='duration: '+yamlString(meta.duration)+'\n';
   if(meta.area)y+='area: '+meta.area+'\n';
-  y+='featured: false\n';
+  y+='featured: '+(meta.featured?'true':'false')+'\n';
   y+='blocks:\n';
   for(const b of blockArr){
     if(b.type==='text'){

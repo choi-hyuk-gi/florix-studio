@@ -5,7 +5,7 @@ import Nav from '../../components/Nav.astro';
 import Footer from '../../components/Footer.astro';
 
 const works = (await getCollection('works')).sort(
-  (a, b) => b.data.date.valueOf() - a.data.date.valueOf()
+  (a, b) => (Number(b.data.featured) - Number(a.data.featured)) || (b.data.date.valueOf() - a.data.date.valueOf())
 );
 ---
 
