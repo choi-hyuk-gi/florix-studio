@@ -106,7 +106,7 @@ function formatBlockContent(raw) {
           {work.data.blocks.map((block) => (
             block.type === 'image' ? (
               <figure class="w-full">
-                <img src={block.src} alt={block.caption ?? work.data.title} class="w-full object-cover" />
+                <img src={block.src} alt={block.caption ?? work.data.title} class="w-full object-cover" loading="lazy" decoding="async" />
                 {block.caption && (
                   <figcaption class="mt-3 text-xs text-mood text-center tracking-wide">{block.caption}</figcaption>
                 )}
